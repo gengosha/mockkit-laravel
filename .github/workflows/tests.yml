@@ -36,7 +36,11 @@ jobs:
           coverage: none
 
       - name: Install dependencies
+        # Older Laravel releases have published security advisories, and Composer (2.9+) refuses
+        # to install them by default. CI has to test every supported version, so allow them here.
+        # Composer 2.11 calls the setting policy.advisories.block; 2.9 and 2.10 call it audit.block-insecure.
         run: |
+          composer config policy.advisories.block false || composer config audit.block-insecure false
           composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" --dev --no-interaction --no-update
           composer update --prefer-dist --no-interaction --no-progress
 
