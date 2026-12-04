@@ -56,6 +56,8 @@ abstract class TestCase extends Orchestra
             'prefix' => '',
         ]);
         $app['config']->set('auth.providers.users.model', User::class);
+        $app['config']->set('app.key', 'base64:' . base64_encode(str_repeat('k', 32)));
+        $app['config']->set('app.cipher', 'AES-256-CBC');
         $app['config']->set('app.url', 'https://real-app.example.com');
         $app['config']->set('mail.default', 'array');
         $app['config']->set('mockkit.manifest', $this->projectRoot . '/mockkit.json');
