@@ -180,16 +180,6 @@ class ExportCommandTest extends TestCase
         $this->assertStringContainsString('Error: /data: The page responded with "application/json"', $output);
     }
 
-    public function testReportsStateVariationsAsNotSupportedYet()
-    {
-        $this->writeManifest(['/about', '/about/__state/empty']);
-
-        list($exitCode, $output) = $this->export();
-
-        $this->assertSame(1, $exitCode);
-        $this->assertStringContainsString('/about/__state/empty: State variations ("empty") are not supported yet.', $output);
-    }
-
     public function testExportsOnlyTheGivenPaths()
     {
         $this->writeManifest(['/', '/about']);

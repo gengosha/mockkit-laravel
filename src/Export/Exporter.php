@@ -42,12 +42,15 @@ class Exporter
         $manifestPath = isset($config['manifest']) ? (string) $config['manifest'] : $this->app->basePath('mockkit.json');
         $manifest = (new ManifestReader())->read($manifestPath);
 
-        $targets = (new TargetCollector())->collect(
+        $collector = new TargetCollector();
+        $states = new StateRegistry(isset($config['states']) ? $config['states'] : null, $collector);
+        $targets = $collector->collect(
             $manifest,
-            isset($config['paths']) ? (array) $config['paths'] : [],
+            array_merge(isset($config['paths']) ? (array) $config['paths'] : [], $states->paths()),
             isset($config['exclude']) ? (array) $config['exclude'] : [],
             isset($options['only']) ? (array) $options['only'] : []
         );
+        $sitemapPaths = array_map([$collector, 'normalize'], $manifest->pagePaths());
         if ($targets === []) {
             $result->addWarning(null, 'There are no pages to export. Add pages to the "sitemap" in mockkit.json.');
         }
@@ -61,7 +64,9 @@ class Exporter
         if (! empty($options['dry_run'])) {
             $writer->assertSafe();
             foreach ($targets as $target) {
-                $this->checkSupported($target, $result);
+                if ($this->resolveState($target, $states, $sitemapPaths, $result) === false) {
+                    continue;
+                }
                 $result->addPage($target->path(), OutputWriter::fileForPath($target->path()), null);
             }
 
@@ -87,12 +92,13 @@ class Exporter
         $guard->begin($result);
         try {
             foreach ($targets as $target) {
-                if (! $this->checkSupported($target, $result)) {
+                $state = $this->resolveState($target, $states, $sitemapPaths, $result);
+                if ($state === false) {
                     continue;
                 }
                 try {
-                    $auth->apply($target);
-                    $response = $renderer->get($target->basePath());
+                    $auth->apply($target, $state);
+                    $response = $renderer->render($target->basePath(), $state);
                     $this->writeResponse($target, $response, $writer, $rewriter, $leftoverPattern, $result);
                 } catch (Throwable $e) {
                     $result->addError($target->path(), $e->getMessage());
@@ -162,15 +168,33 @@ class Exporter
         }
     }
 
-    private function checkSupported(Target $target, ExportResult $result): bool
+    /**
+     * The state of a state variation target, null for a plain page, or false (after recording the
+     * error) when the state is not configured or invalid.
+     *
+     * @param string[] $sitemapPaths
+     * @return StateSpec|null|false
+     */
+    private function resolveState(Target $target, StateRegistry $states, array $sitemapPaths, ExportResult $result)
     {
-        if ($target->state() !== null) {
-            $result->addError($target->path(), "State variations (\"{$target->state()}\") are not supported yet.");
+        if ($target->state() === null) {
+            return null;
+        }
+
+        try {
+            $state = $states->find($target);
+        } catch (ExportException $e) {
+            $result->addPage($target->path(), null, null);
+            $result->addError($target->path(), $e->getMessage());
 
             return false;
         }
 
-        return true;
+        if (! in_array($target->path(), $sitemapPaths, true)) {
+            $result->addWarning($target->path(), 'The state is not in the sitemap of mockkit.json, so it will not be listed in MockKit. Add it as a page with this path.');
+        }
+
+        return $state;
     }
 
     private function writeResponse(Target $target, Response $response, OutputWriter $writer, UrlRewriter $rewriter, ?string $leftoverPattern, ExportResult $result)

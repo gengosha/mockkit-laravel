@@ -38,7 +38,7 @@ class ExportCommand extends Command
 
         $dryRun = (bool) $this->option('dry-run');
         foreach ($result->pages() as $page) {
-            $status = $page['status'] === null ? ($dryRun ? 'plan' : '---') : (string) $page['status'];
+            $status = $page['status'] !== null ? (string) $page['status'] : ($dryRun && $page['file'] !== null ? 'plan' : '---');
             $this->line(sprintf('  %-4s %s -> %s', $status, $page['path'], $page['file'] === null ? '(not written)' : $page['file']));
         }
 

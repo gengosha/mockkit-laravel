@@ -119,13 +119,65 @@ return [
     |--------------------------------------------------------------------------
     |
     | Keyed by the page path. Currently supports "auth" with the same keys as
-    | above; set "user" to null to render a page as a guest.
+    | above; set "user" to null to render a page as a guest. A state variation
+    | (see below) uses the settings of its own path, then those of its page.
     |
     */
 
     'pages' => [
         // '/mypage' => ['auth' => ['user' => 1]],
         // '/login' => ['auth' => ['user' => null]],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | State variations
+    |--------------------------------------------------------------------------
+    |
+    | Extra versions of a page, such as the page with validation errors or the
+    | page shown after a form is submitted. Keyed by the page path, then by the
+    | state name. A state is exported to "{page path}/__state/{name}/"; list
+    | that path in the sitemap of mockkit.json too, so that it shows up in
+    | MockKit (states that are not in the sitemap are exported with a warning,
+    | and states in the sitemap that are not defined here are errors).
+    |
+    | A state combines any of the following, applied in this order:
+    |
+    |   - "query":    query string parameters for the page request
+    |   - "session":  "errors" (field => message(s)), "error_bags" (bag =>
+    |                 field => message(s)), "old" (old input) and "flash"
+    |                 (any other session data) put into the session first
+    |   - "callback": [Class::class, 'method'], 'Class@method' or an invokable
+    |                 class, called with the request ($request) before it is
+    |                 sent; it may change the application or return another
+    |                 request
+    |   - "submit":   really sends a request and renders the page it ends on.
+    |                 "method" (POST), "uri" (the page path), "data", "headers",
+    |                 "from" (the page opened first to get the CSRF token and the
+    |                 session cookie; the page path by default, false to skip)
+    |                 and "follow" (follow redirects; true)
+    |
+    | A state can also override the login user with "auth", like "pages".
+    |
+    */
+
+    'states' => [
+        // '/register' => [
+        //     'validation-error' => [
+        //         'session' => [
+        //             'errors' => ['email' => 'The email must be a valid email address.'],
+        //             'old' => ['name' => 'Taro Yamada', 'email' => 'invalid'],
+        //         ],
+        //     ],
+        //     'submitted' => [
+        //         'submit' => [
+        //             'data' => ['name' => 'Taro Yamada', 'email' => 'taro@example.com'],
+        //         ],
+        //     ],
+        // ],
+        // '/users' => [
+        //     'page-2' => ['query' => ['page' => 2]],
+        // ],
     ],
 
     /*

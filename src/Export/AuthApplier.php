@@ -30,11 +30,12 @@ class AuthApplier
     }
 
     /**
-     * Resolves the "auth" settings for the page: the global ones, overridden by "pages.{path}.auth".
+     * Resolves the "auth" settings for the page: the global ones, overridden by "pages.{path}.auth"
+     * (the state's own path first, then the page's), then by the state's "auth".
      *
      * @return array{guard: string|null, user: mixed}
      */
-    public function settingsFor(Target $target): array
+    public function settingsFor(Target $target, ?StateSpec $state = null): array
     {
         $settings = [
             'guard' => isset($this->config['auth']['guard']) ? $this->config['auth']['guard'] : null,
@@ -53,15 +54,21 @@ class AuthApplier
             }
         }
 
+        if ($state !== null && $state->auth() !== null) {
+            foreach ($state->auth() as $name => $value) {
+                $settings[$name] = $value;
+            }
+        }
+
         return $settings;
     }
 
     /**
      * @throws ExportException when the configured user cannot be resolved.
      */
-    public function apply(Target $target)
+    public function apply(Target $target, ?StateSpec $state = null)
     {
-        $settings = $this->settingsFor($target);
+        $settings = $this->settingsFor($target, $state);
         if ($settings['user'] === null) {
             return;
         }

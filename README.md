@@ -4,7 +4,9 @@ Export a Laravel application as a static mockup and publish it with [MockKit](ht
 
 `php artisan mockkit:export` renders the pages listed in your `mockkit.json` through the application's own HTTP kernel (no web server needed) and writes them as static files: `/about` becomes `about/index.html`, URLs become root-relative, and the files in `public/` are copied next to them. `npx @mockkit/cli publish` then uploads the result.
 
-> **Status:** under development. State variations (validation errors, completed forms, ...) are planned but not implemented yet.
+It can also export state variations of a page, such as the form with validation errors or the page shown after submitting it.
+
+> **Status:** under development.
 
 ## Requirements
 
@@ -89,6 +91,52 @@ See [`config/mockkit.php`](config/mockkit.php) for every option.
 
 The user can be an identifier, `[Class::class, 'method']`, `'Class@method'` or an invokable class name. Closures work too, but they make `php artisan config:cache` fail, so prefer the other forms.
 
+### State variations
+
+A state variation is another version of a page, exported to `{page path}/__state/{name}/`. Define states in the `states` config and list their paths in the sitemap of `mockkit.json` like any other page:
+
+```json
+{ "type": "page", "name": "Register (errors)", "path": "/register/__state/validation-error/" }
+```
+
+```php
+'states' => [
+    '/register' => [
+        // Put errors and old input into the session, then render /register.
+        'validation-error' => [
+            'session' => [
+                'errors' => ['email' => 'The email must be a valid email address.'],
+                'old' => ['name' => 'Taro Yamada', 'email' => 'invalid'],
+            ],
+        ],
+        // Really submit the form (through your validation rules) and render the page it ends on.
+        'submitted' => [
+            'submit' => [
+                'method' => 'POST',
+                'uri' => '/register',
+                'data' => ['name' => 'Taro Yamada', 'email' => 'taro@example.com'],
+            ],
+        ],
+    ],
+    '/users' => [
+        'page-2' => ['query' => ['page' => 2]],
+    ],
+],
+```
+
+A state can combine these, applied in this order:
+
+| Key        | What it does                                                                                                                                                                                                                                 |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `query`    | Adds query string parameters to the request.                                                                                                                                                                                                 |
+| `session`  | Puts `errors` (field => message or messages), `error_bags` (bag => field => messages), `old` (old input) and `flash` (any other session data, e.g. `status`) into the session before rendering.                                             |
+| `callback` | `[Class::class, 'method']`, `'Class@method'` or an invokable class, called with the request (`$request`) before it is sent. It can change the request or the application, or return another request.                                    |
+| `submit`   | Opens `from` (the page itself by default) to get a session and the CSRF token, sends `method` (`POST`) to `uri` (the page itself) with `data` and `headers`, and follows redirects unless `follow` is `false`. CSRF protection stays on. |
+
+A state can also set `auth` (`guard`, `user`) to render as another user. Database writes made by `submit` are rolled back like any other write.
+
+A state in the sitemap that is not defined in `states` is an error. A state defined in `states` but missing from the sitemap is still exported, with a warning (an error with `--strict`), because MockKit would not list it.
+
 ### Side effects
 
 Controllers really run while exporting, so:
@@ -100,7 +148,7 @@ Run the export against a local database, never against production.
 
 ## Limitations
 
-- Pages are static: forms cannot be submitted, and pages that depend on query strings show the page without them.
+- Pages are static: forms in the exported pages cannot be submitted, and query strings are ignored. Export the states you want to show as state variations instead.
 - Livewire components and Inertia page navigation need a server and do not work in the exported pages.
 
 ## Development

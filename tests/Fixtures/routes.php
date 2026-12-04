@@ -29,4 +29,13 @@ Route::middleware('web')->group(function () {
     });
     Route::get('/data', function () { return response()->json(['about' => url('/about')]); });
     Route::get('/broken', function () { abort(500); });
+    Route::get('/register', function () { return view('register'); });
+    Route::post('/register', function () {
+        $data = request()->validate(['name' => 'required', 'email' => 'required|email']);
+        User::query()->create($data);
+
+        return redirect('/register/done')->with('status', "Welcome, {$data['name']}!");
+    });
+    Route::get('/register/done', function () { return view('about'); });
+    Route::get('/search', function () { return view('search'); });
 });
