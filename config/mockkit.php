@@ -182,6 +182,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Development
+    |--------------------------------------------------------------------------
+    |
+    | `mockkit dev` shows the application through the MockKit viewer, which
+    | proxies requests to the application server. With "viewer_origin", in the
+    | "local" environment only, URLs and redirects are built for the viewer's
+    | address (sent in the X-MockKit-Origin header) instead of the application
+    | server's, so that links stay inside the viewer.
+    |
+    */
+
+    'dev' => [
+        'viewer_origin' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Public directory
     |--------------------------------------------------------------------------
     |

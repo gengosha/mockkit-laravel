@@ -137,6 +137,10 @@ A state can also set `auth` (`guard`, `user`) to render as another user. Databas
 
 A state in the sitemap that is not defined in `states` is an error. A state defined in `states` but missing from the sitemap is still exported, with a warning (an error with `--strict`), because MockKit would not list it.
 
+### Previewing with `mockkit dev`
+
+`npx @mockkit/cli dev` runs your development server (`build.devCommand`) and shows the application through the MockKit viewer, which proxies requests to it. In the `local` environment, this package makes `url()`, `route()`, `asset()`, redirects and `back()` use the viewer's address instead of the development server's, so that links stay inside the viewer. The viewer sends its address in the `X-MockKit-Origin` header; the header is ignored in any other environment, and `dev.viewer_origin` turns the feature off.
+
 ### Side effects
 
 Controllers really run while exporting, so:

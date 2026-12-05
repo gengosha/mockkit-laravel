@@ -38,4 +38,8 @@ Route::middleware('web')->group(function () {
     });
     Route::get('/register/done', function () { return view('about'); });
     Route::get('/search', function () { return view('search'); });
+    Route::get('/back', function () { return back(); });
+    Route::get('/request-info', function () {
+        return response()->json(['url' => request()->fullUrl(), 'secure' => request()->secure(), 'route' => route('about')]);
+    });
 });
