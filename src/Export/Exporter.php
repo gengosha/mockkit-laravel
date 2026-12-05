@@ -74,11 +74,21 @@ class Exporter
         }
 
         $writer->prepare();
-        $result->setCopiedFiles((new PublicAssetCopier())->copy(
+        $copier = new PublicAssetCopier();
+        $result->setCopiedFiles($copier->copy(
             $publicPath,
             $writer,
-            isset($config['public']['exclude']) ? (array) $config['public']['exclude'] : []
+            isset($config['public']['exclude']) ? (array) $config['public']['exclude'] : [],
+            ! empty($config['public']['follow_symlinks'])
         ));
+        foreach ($copier->skippedLinks() as $link) {
+            $result->addWarning(null, sprintf(
+                'public/%s is a symbolic link to a directory and was not copied. Set "public.follow_symlinks" '
+                . 'to true to copy linked directories, or add "%s" to "public.exclude" to hide this warning.',
+                $link,
+                $link
+            ));
+        }
 
         $renderUrl = ! empty($config['render_url']) ? (string) $config['render_url'] : self::DEFAULT_RENDER_URL;
         $rewriter = new UrlRewriter($renderUrl);
@@ -89,8 +99,8 @@ class Exporter
         $auth = new AuthApplier($this->app, $config);
         $guard = new SideEffectGuard($this->app, $config);
 
-        $guard->begin($result);
         try {
+            $guard->begin($result);
             foreach ($targets as $target) {
                 $state = $this->resolveState($target, $states, $sitemapPaths, $result);
                 if ($state === false) {

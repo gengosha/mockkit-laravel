@@ -31,6 +31,9 @@ class SideEffectGuard
         $this->config = $config;
     }
 
+    /**
+     * @throws ExportException when a seeder fails. Call end() even then: transactions may be open.
+     */
     public function begin(ExportResult $result)
     {
         $this->fake();
@@ -100,10 +103,18 @@ class SideEffectGuard
         $seeders = isset($this->config['database']['seeders']) ? (array) $this->config['database']['seeders'] : [];
 
         foreach ($seeders as $class) {
-            /** @var \Illuminate\Database\Seeder $seeder */
-            $seeder = $this->app->make($class);
-            $seeder->setContainer($this->app);
-            $seeder->__invoke();
+            try {
+                /** @var \Illuminate\Database\Seeder $seeder */
+                $seeder = $this->app->make($class);
+                $seeder->setContainer($this->app);
+                $seeder->__invoke();
+            } catch (Throwable $e) {
+                throw new ExportException(sprintf(
+                    'The seeder %s failed: %s',
+                    is_string($class) ? $class : gettype($class),
+                    $e->getMessage()
+                ), 0, $e);
+            }
         }
     }
 }

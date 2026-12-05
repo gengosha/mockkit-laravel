@@ -54,12 +54,29 @@ class ViewerOriginTest extends TestCase
 
     public function testSupportsHttpsAndDefaultPorts()
     {
+        $this->app['config']->set('mockkit.dev.allowed_hosts', ['viewer.test']);
+
         $this->get('/request-info', [UseViewerOrigin::HEADER => 'https://viewer.test'])
             ->assertJson([
                 'url' => 'https://viewer.test/request-info',
                 'secure' => true,
                 'route' => 'https://viewer.test/about',
             ]);
+    }
+
+    public function testIgnoresViewerHostsThatAreNotAllowed()
+    {
+        // Anyone who reaches the application could send the header and point links (e.g. password
+        // reset links) to their own host.
+        $this->get('/request-info', [UseViewerOrigin::HEADER => 'http://evil.test'])
+            ->assertJson(['route' => 'http://localhost/about', 'secure' => false]);
+
+        $this->app['config']->set('mockkit.dev.allowed_hosts', ['*.example.test']);
+
+        $this->get('/request-info', [UseViewerOrigin::HEADER => 'http://evil.test'])
+            ->assertJson(['route' => 'http://localhost/about']);
+        $this->get('/request-info', [UseViewerOrigin::HEADER => 'http://viewer.example.test:8787'])
+            ->assertJson(['route' => 'http://viewer.example.test:8787/about']);
     }
 
     public function testIgnoresRequestsWithoutAValidHeader()

@@ -27,6 +27,7 @@ class AuthApplier
     {
         $this->app = $app;
         $this->config = $config;
+        $this->originalDefaultGuard = $app['config']->get('auth.defaults.guard');
     }
 
     /**
@@ -74,9 +75,6 @@ class AuthApplier
         }
 
         $auth = $this->app['auth'];
-        if ($this->originalDefaultGuard === null) {
-            $this->originalDefaultGuard = $auth->getDefaultDriver();
-        }
         $guardName = $settings['guard'] !== null ? $settings['guard'] : $this->originalDefaultGuard;
         $guard = $auth->guard($guardName);
 
@@ -95,11 +93,14 @@ class AuthApplier
     }
 
     /**
-     * Logs out of every guard used by apply() and restores the default guard.
+     * Logs out of every guard used by apply(), forgets every resolved guard and restores the default guard.
+     *
+     * This runs after every page, also when apply() logged nobody in: the page itself may have logged a
+     * user in (e.g. a state that submits a login form), and guards keep that user in memory.
      */
     public function reset()
     {
-        if ($this->usedGuards === []) {
+        if (! $this->app->resolved('auth')) {
             return;
         }
 
@@ -111,7 +112,9 @@ class AuthApplier
             }
         }
         $auth->forgetGuards();
-        $auth->shouldUse($this->originalDefaultGuard);
+        if ($this->originalDefaultGuard !== null) {
+            $auth->shouldUse($this->originalDefaultGuard);
+        }
         $this->usedGuards = [];
     }
 

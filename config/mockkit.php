@@ -191,10 +191,16 @@ return [
     | address (sent in the X-MockKit-Origin header) instead of the application
     | server's, so that links stay inside the viewer.
     |
+    | The header is only trusted when the viewer runs on localhost, a
+    | subdomain of localhost or a loopback address. If you run the viewer on
+    | another host (`mockkit dev --host`), add that host to "allowed_hosts";
+    | wildcards such as "*.example.test" are accepted.
+    |
     */
 
     'dev' => [
         'viewer_origin' => true,
+        'allowed_hosts' => [],
     ],
 
     /*
@@ -206,6 +212,11 @@ return [
     | to the output directory. "path" defaults to public_path(). "exclude"
     | accepts wildcards relative to the public directory.
     |
+    | Symbolically linked directories, such as public/storage created by
+    | `php artisan storage:link`, are skipped with a warning: they often hold
+    | uploaded files that should not be published. Set "follow_symlinks" to
+    | true to copy them too.
+    |
     */
 
     'public' => [
@@ -216,6 +227,7 @@ return [
             'web.config',
             'hot',
         ],
+        'follow_symlinks' => false,
     ],
 
 ];

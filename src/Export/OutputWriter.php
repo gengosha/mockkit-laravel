@@ -157,9 +157,17 @@ class OutputWriter
             $parts[] = $part;
         }
 
-        $normalized = ($absolute ? '/' : '') . implode('/', $parts);
-        $parent = realpath(dirname($normalized));
+        // Resolve symbolic links in the part that exists (e.g. /tmp -> /private/tmp on macOS), so that the
+        // result can be compared with the real path of the project root.
+        $missing = [];
+        while ($parts !== []) {
+            $existing = realpath(($absolute ? '/' : '') . implode('/', $parts));
+            if ($existing !== false) {
+                return rtrim(rtrim($existing, '/') . '/' . implode('/', $missing), '/');
+            }
+            array_unshift($missing, array_pop($parts));
+        }
 
-        return $parent !== false ? rtrim($parent, '/') . '/' . basename($normalized) : $normalized;
+        return ($absolute ? '/' : '') . implode('/', $missing);
     }
 }

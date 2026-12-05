@@ -101,4 +101,19 @@ class OutputWriterTest extends TestCase
 
         (new OutputWriter(new Filesystem(), $this->root . '/dist', $this->root))->assertSafe();
     }
+
+    public function testAcceptsAMissingOutputDirectoryUnderASymlinkedProjectRoot()
+    {
+        // Like /tmp -> /private/tmp on macOS: the project root is given through a symbolic link, and
+        // neither the output directory nor its parent exists yet.
+        mkdir($this->root . '/real');
+        symlink($this->root . '/real', $this->root . '/link');
+        $writer = new OutputWriter(new Filesystem(), $this->root . '/link/.mockkit/dist', $this->root . '/link');
+
+        $writer->assertSafe();
+        $writer->prepare();
+
+        $this->assertSame(realpath($this->root) . '/real/.mockkit/dist', $writer->outputDir());
+        $this->assertFileExists($this->root . '/real/.mockkit/dist/' . OutputWriter::MARKER_FILE);
+    }
 }

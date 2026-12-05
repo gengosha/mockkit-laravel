@@ -144,6 +144,8 @@ A state in the sitemap that is not defined in `states` is an error. A state defi
 
 `npx @mockkit/cli dev` runs your development server (`build.devCommand`) and shows the application through the MockKit viewer, which proxies requests to it. In the `local` environment, this package makes `url()`, `route()`, `asset()`, redirects and `back()` use the viewer's address instead of the development server's, so that links stay inside the viewer. The viewer sends its address in the `X-MockKit-Origin` header; the header is ignored in any other environment, and `dev.viewer_origin` turns the feature off.
 
+Because any client that reaches the development server could send the header, it is only trusted when the viewer's address is `localhost`, a subdomain of `localhost` or a loopback address. If you run the viewer on another host (`npx @mockkit/cli dev --host`), add that host to `dev.allowed_hosts` (wildcards such as `*.example.test` are accepted).
+
 ### Side effects
 
 Controllers really run while exporting, so:
@@ -157,6 +159,8 @@ Run the export against a local database, never against production.
 
 - Pages are static: forms in the exported pages cannot be submitted, and query strings are ignored. Export the states you want to show as state variations instead.
 - Livewire components and Inertia page navigation need a server and do not work in the exported pages.
+- Directories in `public/` that are symbolic links, such as `public/storage` from `php artisan storage:link`, are not copied (a warning names them), because they often hold uploaded files. Set `public.follow_symlinks` to `true` to copy them, or add them to `public.exclude` to hide the warning.
+- A page path whose last segment contains a dot, such as `/users/john.doe`, is written as a file of that name instead of `users/john.doe/index.html`, so MockKit cannot serve it as a page. Use paths without a dot in the last segment for pages.
 
 ## Development
 

@@ -2,51 +2,98 @@
 
 namespace MockKit\Laravel\Export;
 
-use FilesystemIterator;
 use Illuminate\Support\Str;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 
 /**
  * Copies the public directory (built assets, images, ...) to the output directory.
+ *
+ * Symbolically linked directories, such as public/storage from `php artisan storage:link`, are skipped
+ * unless $followSymlinks is set: they often hold uploaded files that do not belong in a published mockup.
+ * Linked files are always copied.
  */
 class PublicAssetCopier
 {
+    /** @var string[] Paths of the linked directories the last copy() skipped, relative to the public directory. */
+    private $skippedLinks = [];
+
+    /** @var array<string, true> Real paths of the directories the current copy() has walked. */
+    private $visited = [];
+
     /**
      * @param string[] $exclude Wildcards relative to the public directory, e.g. "index.php", "storage/private/*".
      * @return int The number of copied files.
      */
-    public function copy(string $publicPath, OutputWriter $writer, array $exclude): int
+    public function copy(string $publicPath, OutputWriter $writer, array $exclude, bool $followSymlinks = false): int
     {
+        $this->skippedLinks = [];
+        $this->visited = [];
+
         if (! is_dir($publicPath)) {
             return 0;
         }
 
         $root = rtrim(realpath($publicPath) ?: $publicPath, '/');
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator(
-                $root,
-                FilesystemIterator::SKIP_DOTS | FilesystemIterator::FOLLOW_SYMLINKS
-            ),
-            RecursiveIteratorIterator::LEAVES_ONLY
-        );
+
+        return $this->copyDirectory($root, '', $writer, $exclude, $followSymlinks);
+    }
+
+    /**
+     * The linked directories the last copy() skipped (not those matched by an exclusion), e.g. ["storage"].
+     *
+     * @return string[]
+     */
+    public function skippedLinks(): array
+    {
+        return $this->skippedLinks;
+    }
+
+    private function copyDirectory(string $dir, string $relativeDir, OutputWriter $writer, array $exclude, bool $followSymlinks): int
+    {
+        $real = realpath($dir);
+        if ($real === false || isset($this->visited[$real])) {
+            // A link back to a directory that is already being copied: following it would never end.
+            return 0;
+        }
+        $this->visited[$real] = true;
+
+        $entries = scandir($dir);
+        if ($entries === false) {
+            return 0;
+        }
 
         $count = 0;
-        foreach ($iterator as $file) {
-            /** @var \SplFileInfo $file */
-            if (! $file->isFile()) {
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
                 continue;
             }
 
-            $relative = ltrim(substr($file->getPathname(), strlen($root)), '/');
-            if ($exclude !== [] && Str::is($exclude, $relative)) {
+            $path = $dir . '/' . $entry;
+            $relative = $relativeDir === '' ? $entry : $relativeDir . '/' . $entry;
+
+            if (is_dir($path)) {
+                if (is_link($path) && ! $followSymlinks) {
+                    if (! $this->isExcluded($exclude, $relative) && ! $this->isExcluded($exclude, $relative . '/')) {
+                        $this->skippedLinks[] = $relative;
+                    }
+                    continue;
+                }
+                $count += $this->copyDirectory($path, $relative, $writer, $exclude, $followSymlinks);
                 continue;
             }
 
-            $writer->copy($file->getPathname(), $relative);
+            if (! is_file($path) || $this->isExcluded($exclude, $relative)) {
+                continue;
+            }
+
+            $writer->copy($path, $relative);
             $count++;
         }
 
         return $count;
+    }
+
+    private function isExcluded(array $exclude, string $relative): bool
+    {
+        return $exclude !== [] && Str::is($exclude, $relative);
     }
 }

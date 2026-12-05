@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Testing\Fakes\MailFake;
 use MockKit\Laravel\Export\OutputWriter;
 use MockKit\Laravel\Tests\Fixtures\DemoUsers;
+use MockKit\Laravel\Tests\Fixtures\FailingSeeder;
 use MockKit\Laravel\Tests\Fixtures\User;
 use MockKit\Laravel\Tests\TestCase;
 
@@ -60,6 +61,27 @@ class ExportCommandTest extends TestCase
         $this->assertFileExists($this->outputPath(OutputWriter::MARKER_FILE));
         $this->assertFileDoesNotExist($this->outputPath('index.php'));
         $this->assertStringContainsString('2 public file(s)', $output);
+    }
+
+    public function testSkipsTheStorageLinkWithAWarning()
+    {
+        $this->writeManifest(['/']);
+        mkdir($this->projectRoot . '/uploads');
+        file_put_contents($this->projectRoot . '/uploads/avatar.png', 'png');
+        symlink($this->projectRoot . '/uploads', $this->projectRoot . '/public/storage');
+
+        list($exitCode, $output) = $this->export();
+
+        $this->assertSame(0, $exitCode, $output);
+        $this->assertFileDoesNotExist($this->outputPath('storage/avatar.png'));
+        $this->assertStringContainsString('public/storage is a symbolic link to a directory and was not copied.', $output);
+
+        $this->app['config']->set('mockkit.public.follow_symlinks', true);
+        list($exitCode, $output) = $this->export();
+
+        $this->assertSame(0, $exitCode, $output);
+        $this->assertSame('png', $this->readOutput('storage/avatar.png'));
+        $this->assertStringNotContainsString('symbolic link', $output);
     }
 
     public function testLogsInPerPageAndDoesNotLeakTheUserIntoTheNextPage()
@@ -150,6 +172,19 @@ class ExportCommandTest extends TestCase
         $this->assertSame(0, $exitCode, $output);
         $this->assertSame(3, User::query()->count());
         $this->assertInstanceOf(MailFake::class, Mail::getFacadeRoot());
+    }
+
+    public function testReportsAFailingSeederAndRollsBackWhatItWrote()
+    {
+        $this->writeManifest(['/']);
+        $this->app['config']->set('mockkit.database.seeders', [FailingSeeder::class]);
+
+        list($exitCode, $output) = $this->export();
+
+        $this->assertSame(1, $exitCode, $output);
+        $this->assertStringContainsString('The seeder ' . FailingSeeder::class . ' failed: Duplicate entry', $output);
+        $this->assertSame(3, User::query()->count());
+        $this->assertSame(0, $this->app['db']->connection()->transactionLevel());
     }
 
     public function testReportsErrorPagesAndKeepsGoing()

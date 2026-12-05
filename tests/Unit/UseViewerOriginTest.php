@@ -21,4 +21,19 @@ class UseViewerOriginTest extends TestCase
             $this->assertNull(UseViewerOrigin::parseOrigin($value), var_export($value, true));
         }
     }
+
+    public function testAllowsLoopbackHostsAndConfiguredHosts()
+    {
+        foreach (['localhost', 'LOCALHOST', 'b32-abc.localhost', '127.0.0.1', '127.1.2.3', '[::1]'] as $host) {
+            $this->assertTrue(UseViewerOrigin::isAllowedHost($host), $host);
+        }
+        foreach (['evil.test', 'localhost.evil.test', 'evillocalhost', '127.0.0.1.evil.test', '10.0.0.5', '[::2]'] as $host) {
+            $this->assertFalse(UseViewerOrigin::isAllowedHost($host), $host);
+        }
+
+        $this->assertTrue(UseViewerOrigin::isAllowedHost('192.168.1.10', ['192.168.1.10']));
+        $this->assertTrue(UseViewerOrigin::isAllowedHost('mac.example.test', ['*.Example.test']));
+        $this->assertFalse(UseViewerOrigin::isAllowedHost('example.test.evil', ['*.example.test']));
+        $this->assertFalse(UseViewerOrigin::isAllowedHost('evil.test', ['', null]));
+    }
 }

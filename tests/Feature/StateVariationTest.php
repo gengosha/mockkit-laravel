@@ -61,6 +61,29 @@ class StateVariationTest extends TestCase
         $this->assertStringNotContainsString('id="status"', $plain);
     }
 
+    public function testALoginDuringASubmitDoesNotLeakIntoLaterPages()
+    {
+        $this->writeManifest(['/login/__state/logged-in', '/']);
+        $this->setStates(['/login' => ['logged-in' => ['submit' => ['data' => ['email' => 'bob@example.com']]]]]);
+
+        list($exitCode, $output) = $this->export();
+
+        $this->assertSame(0, $exitCode, $output);
+        $this->assertStringContainsString('<span id="whoami">Bob</span>', $this->readOutput('login/__state/logged-in/index.html'));
+        $this->assertStringContainsString('<span id="whoami"> guest </span>', $this->readOutput('index.html'));
+    }
+
+    public function testDoesNotSendCookiesThatTheApplicationDeleted()
+    {
+        $this->writeManifest(['/cookies/__state/forgotten']);
+        $this->setStates(['/cookies' => ['forgotten' => ['submit' => ['from' => false]]]]);
+
+        list($exitCode, $output) = $this->export();
+
+        $this->assertSame(0, $exitCode, $output);
+        $this->assertStringContainsString('<p id="tracker">not sent</p>', $this->readOutput('cookies/__state/forgotten/index.html'));
+    }
+
     public function testInjectsErrorsWithJsonSessionSerialization()
     {
         // The default since Laravel 13. Older versions ignore the setting.

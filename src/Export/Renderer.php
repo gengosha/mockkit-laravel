@@ -227,10 +227,17 @@ class Renderer
         return null;
     }
 
+    /**
+     * Adds the cookies the response sets, and drops those it deletes (Cookie::forget() sets an expiry in the past).
+     */
     private function mergeCookies(array $cookies, Response $response): array
     {
         foreach ($response->headers->getCookies() as $cookie) {
-            $cookies[$cookie->getName()] = $cookie->getValue();
+            if ($cookie->isCleared() || $cookie->getValue() === null || $cookie->getValue() === '') {
+                unset($cookies[$cookie->getName()]);
+            } else {
+                $cookies[$cookie->getName()] = $cookie->getValue();
+            }
         }
 
         return $cookies;

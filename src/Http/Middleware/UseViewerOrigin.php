@@ -5,6 +5,7 @@ namespace MockKit\Laravel\Http\Middleware;
 use Closure;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * Makes pages viewed through the MockKit viewer (`mockkit dev`) link back into the viewer.
@@ -14,7 +15,8 @@ use Illuminate\Http\Request;
  * the origin the browser sees in the X-MockKit-Origin header; this middleware makes the request look as
  * if it had arrived there, so url(), route(), asset(), redirects and back() all point into the viewer.
  *
- * It only acts in the "local" environment.
+ * It only acts in the "local" environment, and only for a viewer on a loopback host or a host listed in
+ * "dev.allowed_hosts" (see isAllowedHost()).
  */
 class UseViewerOrigin
 {
@@ -33,9 +35,10 @@ class UseViewerOrigin
      */
     public function handle(Request $request, Closure $next)
     {
-        if ($this->app->environment('local') && $this->app['config']->get('mockkit.dev.viewer_origin', true)) {
+        $config = $this->app['config'];
+        if ($this->app->environment('local') && $config->get('mockkit.dev.viewer_origin', true)) {
             $origin = self::parseOrigin($request->headers->get(self::HEADER));
-            if ($origin !== null) {
+            if ($origin !== null && self::isAllowedHost($origin['host'], (array) $config->get('mockkit.dev.allowed_hosts', []))) {
                 $this->apply($request, $origin);
             }
         }
@@ -82,6 +85,34 @@ class UseViewerOrigin
             'host' => strtolower($parts['host']),
             'port' => isset($parts['port']) ? (int) $parts['port'] : null,
         ];
+    }
+
+    /**
+     * Whether the viewer may be at this host: a loopback address, "localhost" or a subdomain of it, or one
+     * of $allowedHosts (wildcards such as "*.example.test" are accepted).
+     *
+     * Any client that reaches the application can send the header, so only these hosts are trusted;
+     * otherwise a request could make password reset links and redirects point to any host.
+     *
+     * @param string[] $allowedHosts
+     */
+    public static function isAllowedHost(string $host, array $allowedHosts = []): bool
+    {
+        $host = strtolower($host);
+        if ($host === 'localhost' || substr($host, -strlen('.localhost')) === '.localhost' || $host === '[::1]') {
+            return true;
+        }
+        if (preg_match('/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/', $host)) {
+            return true;
+        }
+
+        foreach ($allowedHosts as $allowed) {
+            if (is_string($allowed) && $allowed !== '' && Str::is(strtolower($allowed), $host)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

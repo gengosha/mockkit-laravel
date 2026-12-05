@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use MockKit\Laravel\Tests\Fixtures\User;
@@ -8,6 +9,11 @@ Route::middleware('web')->group(function () {
     Route::get('/', function () { return view('home'); })->name('home');
     Route::get('/about', function () { return view('about'); })->name('about');
     Route::get('/login', function () { return view('about'); })->name('login');
+    Route::post('/login', function () {
+        Auth::login(User::query()->where('email', request('email'))->firstOrFail());
+
+        return redirect('/');
+    });
     Route::get('/mypage', function () { return view('mypage'); })->middleware('auth')->name('mypage');
     Route::get('/flash', function () {
         session()->flash('status', 'Flashed on /flash');
@@ -39,6 +45,13 @@ Route::middleware('web')->group(function () {
     Route::get('/register/done', function () { return view('about'); });
     Route::get('/search', function () { return view('search'); });
     Route::get('/back', function () { return back(); });
+    Route::post('/cookies', function () { return redirect('/cookies/forget')->cookie('tracker', 'abc'); });
+    Route::get('/cookies/forget', function () {
+        return redirect('/cookies/show')->withCookie(cookie()->forget('tracker'));
+    });
+    Route::get('/cookies/show', function () {
+        return response('<p id="tracker">' . (request()->cookies->has('tracker') ? 'sent' : 'not sent') . '</p>');
+    });
     Route::get('/request-info', function () {
         return response()->json(['url' => request()->fullUrl(), 'secure' => request()->secure(), 'route' => route('about')]);
     });
