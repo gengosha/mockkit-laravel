@@ -1,9 +1,26 @@
 {
     "name": "mockkit/laravel",
     "description": "Export a Laravel application as a static mockup and publish it with MockKit.",
-    "keywords": ["laravel", "mockup", "static-site", "mockkit"],
+    "keywords": [
+        "laravel",
+        "mockup",
+        "prototype",
+        "static-site",
+        "export",
+        "mockkit"
+    ],
     "homepage": "https://mockkit.app",
     "license": "MIT",
+    "authors": [
+        {
+            "name": "Gengosha Inc.",
+            "homepage": "https://github.com/gengosha"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/gengosha/mockkit-laravel/issues",
+        "source": "https://github.com/gengosha/mockkit-laravel"
+    },
     "type": "library",
     "require": {
         "php": "^7.3|^8.0",

@@ -6,21 +6,23 @@ Export a Laravel application as a static mockup and publish it with [MockKit](ht
 
 It can also export state variations of a page, such as the form with validation errors or the page shown after submitting it.
 
-> **Status:** under development.
+> **Status:** pre-release (0.x). The configuration may still change between minor versions.
 
 ## Requirements
 
 - PHP 7.3 or later
 - Laravel 8 or later
-- [`@mockkit/cli`](https://www.npmjs.com/package/@mockkit/cli) to publish
+- [`@mockkit/cli`](https://www.npmjs.com/package/@mockkit/cli) 0.1.0 or later (Node.js) to publish
 
 ## Getting started
 
 ```bash
 composer require --dev mockkit/laravel
 php artisan mockkit:install      # publishes config/mockkit.php and updates .gitignore
-npx @mockkit/cli init            # creates mockkit.json
+npx @mockkit/cli init            # creates mockkit.json; choose "Laravel" (preselected)
 ```
+
+`init` fills in the Laravel defaults: output to `.mockkit/dist`, `php artisan mockkit:export` as the generate command, and `composer run dev` (or `php artisan serve`) as the development command.
 
 List the pages to export in the `sitemap` of `mockkit.json` (excerpt below). Use concrete paths, for example `/users/1` rather than `/users/{user}`:
 
@@ -49,6 +51,7 @@ Then build the assets, export and publish:
 ```bash
 npm run build                    # if you use Vite or Laravel Mix
 npx @mockkit/cli generate        # runs php artisan mockkit:export
+npx @mockkit/cli configure       # once: saves your MockKit API key
 npx @mockkit/cli publish
 ```
 
@@ -163,6 +166,10 @@ composer test
 ```
 
 The code must stay compatible with PHP 7.3 (no typed properties, arrow functions, `match`, union types, ...). CI runs the tests on every supported Laravel version.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
