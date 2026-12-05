@@ -63,6 +63,21 @@ class ExportCommandTest extends TestCase
         $this->assertStringContainsString('2 public file(s)', $output);
     }
 
+    public function testRefusesToWriteOutsideTheOutputDirectory()
+    {
+        // A catch-all route answers any path, so the page renders; writing it must still be refused.
+        $this->app['router']->fallback(function () { return 'caught'; });
+        $this->writeManifest(['/../../important.txt', '/']);
+        file_put_contents($this->projectRoot . '/important.txt', 'keep me');
+
+        list($exitCode, $output) = $this->export();
+
+        $this->assertSame(1, $exitCode, $output);
+        $this->assertStringContainsString('cannot be written: it must stay inside the output directory', $output);
+        $this->assertSame('keep me', file_get_contents($this->projectRoot . '/important.txt'));
+        $this->assertFileExists($this->outputPath('index.html'));
+    }
+
     public function testSkipsTheStorageLinkWithAWarning()
     {
         $this->writeManifest(['/']);

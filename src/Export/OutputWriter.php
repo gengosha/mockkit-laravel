@@ -103,18 +103,44 @@ class OutputWriter
         return $dot !== false && $dot > 0 && $dot < strlen($segment) - 1;
     }
 
+    /**
+     * @throws ExportException when the path would leave the output directory.
+     */
     public function write(string $relativeFile, string $contents)
     {
-        $full = $this->outputDir . '/' . ltrim($relativeFile, '/');
+        $full = $this->fullPath($relativeFile);
         $this->files->ensureDirectoryExists(dirname($full));
         $this->files->put($full, $contents);
     }
 
+    /**
+     * @throws ExportException when the path would leave the output directory.
+     */
     public function copy(string $source, string $relativeFile)
     {
-        $full = $this->outputDir . '/' . ltrim($relativeFile, '/');
+        $full = $this->fullPath($relativeFile);
         $this->files->ensureDirectoryExists(dirname($full));
         $this->files->copy($source, $full);
+    }
+
+    /**
+     * The path in the output directory. Paths with "." or ".." segments (e.g. a sitemap path such as
+     * "/../../.env") are refused, so that nothing outside the output directory can be overwritten.
+     */
+    private function fullPath(string $relativeFile): string
+    {
+        $relative = ltrim($relativeFile, '/');
+        foreach (explode('/', $relative) as $segment) {
+            if ($segment === '' || $segment === '.' || $segment === '..'
+                || strpos($segment, '\\') !== false || strpos($segment, "\0") !== false) {
+                throw new ExportException(sprintf(
+                    'The path "%s" cannot be written: it must stay inside the output directory, without "." or ".." segments.',
+                    $relativeFile
+                ));
+            }
+        }
+
+        return $this->outputDir . '/' . $relative;
     }
 
     private function isEmptyDirectory(string $dir): bool

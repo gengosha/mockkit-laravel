@@ -198,12 +198,42 @@ class Renderer
             if ($location === null) {
                 break;
             }
-            $response = $this->handle(Request::create($location, 'GET', [], $cookies));
+            $request = $this->redirectRequest($request, $response->getStatusCode(), $location, $cookies);
+            $response = $this->handle($request);
             $cookies = $this->mergeCookies($cookies, $response);
             $hops++;
         }
 
         return $response;
+    }
+
+    /**
+     * The request a browser sends for a redirect: 307 and 308 repeat the method, body and headers of the
+     * previous request; other redirects become a plain GET.
+     */
+    private function redirectRequest(Request $previous, int $status, string $location, array $cookies): Request
+    {
+        if ($status !== 307 && $status !== 308) {
+            return Request::create($location, 'GET', [], $cookies);
+        }
+
+        $method = $previous->getMethod();
+        $request = Request::create(
+            $location,
+            $method,
+            $method === 'GET' || $method === 'HEAD' ? [] : $previous->request->all(),
+            $cookies,
+            $previous->files->all(),
+            [],
+            $previous->getContent()
+        );
+        foreach ($previous->headers->all() as $name => $values) {
+            if (! in_array($name, ['host', 'cookie', 'content-length'], true)) {
+                $request->headers->set($name, $values);
+            }
+        }
+
+        return $request;
     }
 
     /**

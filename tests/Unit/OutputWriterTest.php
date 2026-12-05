@@ -116,4 +116,23 @@ class OutputWriterTest extends TestCase
         $this->assertSame(realpath($this->root) . '/real/.mockkit/dist', $writer->outputDir());
         $this->assertFileExists($this->root . '/real/.mockkit/dist/' . OutputWriter::MARKER_FILE);
     }
+
+    public function testRefusesPathsThatLeaveTheOutputDirectory()
+    {
+        $writer = new OutputWriter(new Filesystem(), $this->root . '/dist', $this->root);
+        $writer->prepare();
+
+        foreach (['../escape.txt', 'a/../../escape.txt', 'a/./b.txt', '..\\escape.txt'] as $path) {
+            try {
+                $writer->write($path, 'x');
+                $this->fail("{$path} was written");
+            } catch (ExportException $e) {
+                $this->assertStringContainsString('must stay inside the output directory', $e->getMessage());
+            }
+        }
+        $this->assertFileDoesNotExist($this->root . '/escape.txt');
+
+        $writer->write('.well-known/security.txt', 'ok');
+        $this->assertFileExists($this->root . '/dist/.well-known/security.txt');
+    }
 }

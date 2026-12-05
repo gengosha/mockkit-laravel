@@ -84,6 +84,23 @@ class StateVariationTest extends TestCase
         $this->assertStringContainsString('<p id="tracker">not sent</p>', $this->readOutput('cookies/__state/forgotten/index.html'));
     }
 
+    public function testKeepsTheMethodAndBodyOn307And308Redirects()
+    {
+        $this->writeManifest(['/moved/__state/temporary', '/moved/__state/permanent', '/moved/__state/found']);
+        $states = [];
+        foreach (['temporary' => 307, 'permanent' => 308, 'found' => 302] as $name => $status) {
+            $states[$name] = ['submit' => ['from' => false, 'data' => ['name' => 'Ann', 'status' => $status]]];
+        }
+        $this->setStates(['/moved' => $states]);
+
+        list($exitCode, $output) = $this->export();
+
+        $this->assertSame(0, $exitCode, $output);
+        $this->assertStringContainsString('<p id="moved">POST Ann</p>', $this->readOutput('moved/__state/temporary/index.html'));
+        $this->assertStringContainsString('<p id="moved">POST Ann</p>', $this->readOutput('moved/__state/permanent/index.html'));
+        $this->assertStringContainsString('<p id="moved">GET </p>', $this->readOutput('moved/__state/found/index.html'));
+    }
+
     public function testInjectsErrorsWithJsonSessionSerialization()
     {
         // The default since Laravel 13. Older versions ignore the setting.

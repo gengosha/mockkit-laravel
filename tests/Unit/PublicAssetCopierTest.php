@@ -38,6 +38,7 @@ class PublicAssetCopierTest extends TestCase
         @unlink($this->root . '/public/storage');
         @unlink($this->root . '/public/linked.txt');
         @unlink($this->root . '/storage-target/loop');
+        @unlink($this->root . '/public/images');
         (new Filesystem())->deleteDirectory($this->root);
     }
 
@@ -88,6 +89,18 @@ class PublicAssetCopierTest extends TestCase
         $this->assertFalse(is_link($this->root . '/dist/storage'));
         $this->assertFileDoesNotExist($this->root . '/dist/storage/loop');
         $this->assertSame([], $copier->skippedLinks());
+    }
+
+    public function testCopiesEveryLinkToTheSameDirectory()
+    {
+        symlink($this->root . '/storage-target', $this->root . '/public/images');
+        $writer = new OutputWriter(new Filesystem(), $this->root . '/dist', $this->root);
+        $writer->prepare();
+
+        (new PublicAssetCopier())->copy($this->root . '/public', $writer, [], true);
+
+        $this->assertFileExists($this->root . '/dist/storage/avatar.png');
+        $this->assertFileExists($this->root . '/dist/images/avatar.png');
     }
 
     public function testIgnoresAMissingPublicDirectory()

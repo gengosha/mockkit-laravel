@@ -45,6 +45,10 @@ Route::middleware('web')->group(function () {
     Route::get('/register/done', function () { return view('about'); });
     Route::get('/search', function () { return view('search'); });
     Route::get('/back', function () { return back(); });
+    Route::post('/moved', function () { return redirect('/moved/target', (int) request('status')); });
+    Route::match(['GET', 'POST'], '/moved/target', function () {
+        return response('<p id="moved">' . request()->method() . ' ' . e((string) request('name')) . '</p>');
+    });
     Route::post('/cookies', function () { return redirect('/cookies/forget')->cookie('tracker', 'abc'); });
     Route::get('/cookies/forget', function () {
         return redirect('/cookies/show')->withCookie(cookie()->forget('tracker'));

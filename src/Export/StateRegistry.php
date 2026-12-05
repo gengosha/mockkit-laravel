@@ -30,7 +30,7 @@ class StateRegistry
             }
             foreach ($states as $name => $state) {
                 $name = (string) $name;
-                if ($name === '' || strpos($name, '/') !== false || strpos($name, '?') !== false || strpos($name, '#') !== false) {
+                if ($name === '' || $name === '.' || $name === '..' || strpos($name, '/') !== false || strpos($name, '?') !== false || strpos($name, '#') !== false) {
                     throw new ExportException("\"{$name}\" cannot be used as a state name of {$basePath}: it must be a single path segment.");
                 }
                 $this->states[$basePath][$name] = $state;
