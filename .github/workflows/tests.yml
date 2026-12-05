@@ -1,0 +1,53 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { laravel: '8.*', testbench: '6.*', php: '7.3' }
+          - { laravel: '8.*', testbench: '6.*', php: '8.1' }
+          - { laravel: '9.*', testbench: '7.*', php: '8.0' }
+          - { laravel: '9.*', testbench: '7.*', php: '8.2' }
+          - { laravel: '10.*', testbench: '8.*', php: '8.1' }
+          - { laravel: '10.*', testbench: '8.*', php: '8.3' }
+          - { laravel: '11.*', testbench: '9.*', php: '8.2' }
+          - { laravel: '11.*', testbench: '9.*', php: '8.4' }
+          - { laravel: '12.*', testbench: '10.*', php: '8.2' }
+          - { laravel: '12.*', testbench: '10.*', php: '8.4' }
+          - { laravel: '13.*', testbench: '11.*', php: '8.3' }
+          - { laravel: '13.*', testbench: '11.*', php: '8.4' }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, mbstring, pdo_sqlite, sqlite3
+          coverage: none
+
+      - name: Install dependencies
+        # Older Laravel releases have published security advisories, and Composer (2.9+) refuses
+        # to install them by default. CI has to test every supported version, so allow them here.
+        # Composer 2.11 calls the setting policy.advisories.block; 2.9 and 2.10 call it audit.block-insecure.
+        run: |
+          composer config policy.advisories.block false || composer config audit.block-insecure false
+          composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" --dev --no-interaction --no-update
+          composer update --prefer-dist --no-interaction --no-progress
+
+      # The package must stay parseable by the oldest supported PHP (7.3).
+      - name: Check syntax
+        run: find src config -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Run tests
+        run: vendor/bin/phpunit

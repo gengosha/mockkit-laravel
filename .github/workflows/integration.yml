@@ -1,0 +1,102 @@
+name: integration
+
+# Exports a freshly created Laravel application with this package and the published
+# @mockkit/cli, so that changes on either side that break the other show up here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  export:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Laravel 8 / PHP 7.3
+            php: '7.3'
+            skeleton: 'laravel/laravel:^8.0'
+          - name: Latest Laravel / PHP 8.4
+            php: '8.4'
+            skeleton: 'laravel/laravel'
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: package
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, mbstring, pdo_sqlite, sqlite3
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Every Laravel 8-11 release has published security advisories, which Composer 2.9+ refuses to install.
+      - name: Allow releases with security advisories
+        run: composer config --global policy.advisories.block false || composer config --global audit.block-insecure false
+
+      - name: Create the application
+        run: composer create-project "${{ matrix.skeleton }}" app --prefer-dist --no-interaction --no-progress
+
+      - name: Install mockkit/laravel from this checkout
+        working-directory: app
+        run: |
+          composer config repositories.mockkit '{"type": "path", "url": "../package", "options": {"symlink": false}}'
+          composer require --dev "mockkit/laravel:*@dev" --no-interaction --no-progress
+          php artisan mockkit:install
+
+      - name: Configure the pages
+        working-directory: app
+        run: |
+          cat > mockkit.json <<'JSON'
+          {
+            "name": "Integration",
+            "settings": { "path": { "normalizeTrailingSlash": "preserve" } },
+            "build": {
+              "engine": "laravel",
+              "distDir": ".mockkit/dist",
+              "publicDir": "public",
+              "devPort": 8000,
+              "devCommand": "php artisan serve --port=8000",
+              "generateCommand": "php artisan mockkit:export"
+            },
+            "sitemap": [
+              {
+                "type": "group",
+                "name": "Pages",
+                "content": [
+                  { "type": "page", "name": "Welcome", "path": "/" },
+                  { "type": "page", "name": "Welcome (flash)", "path": "/__state/flash/" }
+                ]
+              }
+            ]
+          }
+          JSON
+          sed -i "s#^    'states' => \[#    'states' => [\n        '/' => ['flash' => ['session' => ['flash' => ['status' => 'Saved']]]],#" config/mockkit.php
+          grep -q "'status' => 'Saved'" config/mockkit.php
+          php artisan config:cache
+          php artisan config:clear
+
+      - name: Export with the published @mockkit/cli
+        working-directory: app
+        run: npx --yes @mockkit/cli@latest generate
+
+      - name: Check the output
+        working-directory: app/.mockkit/dist
+        run: |
+          test -f .mockkit-export
+          test -f index.html
+          test -f __state/flash/index.html
+          test -f mockkit-manifest.json
+          test -f robots.txt
+          test ! -e index.php
+          ! grep -R "mockkit.localhost" .
+          grep -q '__state/flash' mockkit-manifest.json
